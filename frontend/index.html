@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TaskFlow — Task Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0a0a0f;
+    --surface:   #111118;
+    --border:    #1e1e2e;
+    --border2:   #2a2a3e;
+    --accent:    #6c63ff;
+    --accent2:   #ff6584;
+    --green:     #06d6a0;
+    --yellow:    #ffd166;
+    --text:      #e8e8f0;
+    --muted:     #6b6b8a;
+    --card:      #13131e;
+    --card2:     #16162a;
+    --glow:      rgba(108,99,255,0.15);
+    --rad:       12px;
+    --rad-sm:    8px;
+    --trans:     0.2s ease;
+  }
+
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .hidden { display: none !important; }
+  .mono { font-family: 'DM Mono', monospace; }
+
+  /* Toast */
+  #toast-container {
+    position: fixed; top: 20px; right: 20px;
+    z-index: 9999; display: flex; flex-direction: column; gap: 10px;
+  }
+  .toast {
+    padding: 12px 18px; border-radius: var(--rad-sm);
+    font-size: 0.85rem; font-weight: 500; max-width: 320px;
+    animation: slideIn 0.3s ease, fadeOut 0.4s ease 3.6s forwards;
+    display: flex; align-items: center; gap: 10px;
+    background: var(--card2); border: 1px solid var(--border2);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  }
+  .toast.success { border-left: 3px solid var(--green); }
+  .toast.error   { border-left: 3px solid var(--accent2); }
+  .toast.info    { border-left: 3px solid var(--accent); }
+  @keyframes slideIn { from { transform: translateX(120%); opacity:0; } to { transform: translateX(0); opacity:1; } }
+  @keyframes fadeOut { from { opacity:1; } to { opacity:0; pointer-events:none; } }
+
+  /* Auth */
+  #auth-screen {
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at 20% 60%, rgba(108,99,255,0.12) 0%, transparent 55%),
+                radial-gradient(ellipse at 80% 20%, rgba(255,101,132,0.08) 0%, transparent 45%);
+  }
+  .auth-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    width: 900px; max-width: 96vw;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 20px; overflow: hidden;
+    box-shadow: 0 32px 80px rgba(0,0,0,0.6);
+  }
+  .auth-brand {
+    background: linear-gradient(135deg, #0e0e1a, #13132a);
+    padding: 56px 48px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    border-right: 1px solid var(--border);
+    position: relative; overflow: hidden;
+  }
+  .auth-brand::before {
+    content: ''; position: absolute; top: -80px; left: -80px;
+    width: 300px; height: 300px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(108,99,255,0.2), transparent 70%);
+    pointer-events: none;
+  }
+  .brand-logo {
+    font-family: 'Syne', sans-serif;
+    font-size: 2rem; font-weight: 800;
+    letter-spacing: -0.03em; color: var(--text);
+  }
+  .brand-logo span { color: var(--accent); }
+  .brand-tagline {
+    font-size: 0.78rem; color: var(--muted);
+    letter-spacing: 0.1em; text-transform: uppercase; margin-top: 6px;
+  }
+  .brand-features { list-style: none; margin-top: auto; }
+  .brand-features li {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 0.85rem; color: var(--muted);
+    padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .brand-features li:last-child { border: none; }
+  .brand-features .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; background: var(--accent); }
+
+  .auth-form-area { padding: 56px 48px; }
+  .auth-tabs { display: flex; gap: 4px; margin-bottom: 32px; }
+  .auth-tab {
+    flex: 1; padding: 10px; border: 1px solid var(--border);
+    background: transparent; color: var(--muted);
+    border-radius: var(--rad-sm); cursor: pointer;
+    font-family: 'Syne', sans-serif; font-size: 0.85rem; font-weight: 600;
+    transition: var(--trans);
+  }
+  .auth-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  .form-title { font-family: 'Syne', sans-serif; font-size: 1.6rem; font-weight: 700; margin-bottom: 6px; }
+  .form-subtitle { font-size: 0.85rem; color: var(--muted); margin-bottom: 28px; }
+
+  .field { margin-bottom: 16px; }
+  .field label {
+    display: block; font-size: 0.78rem; font-weight: 500;
+    color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px;
+  }
+  .field input, .field select, .field textarea {
+    width: 100%; padding: 11px 14px;
+    background: var(--card); border: 1px solid var(--border2);
+    border-radius: var(--rad-sm); color: var(--text);
+    font-family: 'DM Sans', sans-serif; font-size: 0.9rem;
+    transition: var(--trans); outline: none;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    border-color: var(--accent); box-shadow: 0 0 0 3px rgba(108,99,255,0.15);
+  }
+  .field textarea { resize: vertical; min-height: 80px; }
+  .field select { appearance: none; cursor: pointer; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 11px 20px; border-radius: var(--rad-sm);
+    font-family: 'Syne', sans-serif; font-size: 0.85rem; font-weight: 600;
+    cursor: pointer; border: none; transition: var(--trans);
+  }
+  .btn-primary { background: var(--accent); color: #fff; width: 100%; padding: 13px; font-size: 0.9rem; }
+  .btn-primary:hover { background: #7c74ff; transform: translateY(-1px); box-shadow: 0 6px 24px rgba(108,99,255,0.35); }
+  .btn-outline { background: transparent; color: var(--muted); border: 1px solid var(--border2); }
+  .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-danger { background: rgba(255,101,132,0.15); color: var(--accent2); border: 1px solid rgba(255,101,132,0.25); }
+  .btn-danger:hover { background: rgba(255,101,132,0.25); }
+  .btn-success { background: rgba(6,214,160,0.15); color: var(--green); border: 1px solid rgba(6,214,160,0.25); }
+  .btn-success:hover { background: rgba(6,214,160,0.25); }
+  .btn-sm { padding: 7px 12px; font-size: 0.78rem; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none !important; }
+
+  /* App Shell */
+  #app-screen { display: flex; min-height: 100vh; }
+
+  .sidebar {
+    width: 240px; flex-shrink: 0;
+    background: var(--surface); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  }
+  .sidebar-header { padding: 28px 24px 20px; border-bottom: 1px solid var(--border); }
+  .sidebar-logo { font-family: 'Syne', sans-serif; font-size: 1.3rem; font-weight: 800; color: var(--text); }
+  .sidebar-logo span { color: var(--accent); }
+
+  .sidebar-user { padding: 16px 24px; border-bottom: 1px solid var(--border); }
+  .user-badge { display: flex; align-items: center; gap: 10px; }
+  .user-avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif; font-size: 0.85rem; font-weight: 700; color: #fff; flex-shrink: 0;
+  }
+  .user-info { min-width: 0; }
+  .user-name { font-size: 0.85rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .user-role { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .role-badge { display: inline-block; font-size: 0.65rem; padding: 2px 6px; border-radius: 4px; font-weight: 600; text-transform: uppercase; }
+  .role-admin { background: rgba(108,99,255,0.2); color: var(--accent); }
+  .role-user  { background: rgba(6,214,160,0.15); color: var(--green); }
+
+  .sidebar-nav { padding: 12px; flex: 1; }
+  .nav-section-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); padding: 12px 12px 6px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; border-radius: var(--rad-sm);
+    cursor: pointer; font-size: 0.85rem; color: var(--muted);
+    transition: var(--trans); border: none; background: none; width: 100%; text-align: left;
+  }
+  .nav-item:hover { background: var(--card); color: var(--text); }
+  .nav-item.active { background: rgba(108,99,255,0.12); color: var(--accent); }
+  .nav-icon { width: 18px; text-align: center; flex-shrink: 0; }
+  .sidebar-footer { padding: 16px; border-top: 1px solid var(--border); }
+
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .topbar {
+    padding: 20px 32px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface); position: sticky; top: 0; z-index: 10;
+  }
+  .page-title { font-family: 'Syne', sans-serif; font-size: 1.25rem; font-weight: 700; }
+  .page-subtitle { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+  .content { padding: 32px; flex: 1; }
+
+  /* Stats */
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 32px; }
+  .stat-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--rad); padding: 20px;
+    position: relative; overflow: hidden; transition: var(--trans);
+  }
+  .stat-card:hover { border-color: var(--border2); transform: translateY(-2px); }
+  .stat-card::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 2px; }
+  .stat-card.purple::after { background: var(--accent); }
+  .stat-card.pink::after   { background: var(--accent2); }
+  .stat-card.green::after  { background: var(--green); }
+  .stat-card.yellow::after { background: var(--yellow); }
+  .stat-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .stat-value { font-family: 'Syne', sans-serif; font-size: 2rem; font-weight: 800; margin: 8px 0 2px; line-height: 1; }
+  .stat-card.purple .stat-value { color: var(--accent); }
+  .stat-card.pink   .stat-value { color: var(--accent2); }
+  .stat-card.green  .stat-value { color: var(--green); }
+  .stat-card.yellow .stat-value { color: var(--yellow); }
+
+  /* Tasks */
+  .toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+  .search-wrap { position: relative; flex: 1; min-width: 200px; }
+  .search-wrap input {
+    width: 100%; padding: 9px 14px 9px 36px;
+    background: var(--card); border: 1px solid var(--border2);
+    border-radius: var(--rad-sm); color: var(--text);
+    font-family: 'DM Sans', sans-serif; font-size: 0.85rem; outline: none; transition: var(--trans);
+  }
+  .search-wrap input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--glow); }
+  .search-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 0.85rem; pointer-events: none; }
+  .filter-select {
+    padding: 9px 12px; background: var(--card); border: 1px solid var(--border2);
+    border-radius: var(--rad-sm); color: var(--text); font-size: 0.82rem;
+    cursor: pointer; outline: none; font-family: 'DM Sans', sans-serif;
+  }
+
+  .task-list { display: flex; flex-direction: column; gap: 10px; }
+  .task-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--rad); padding: 16px 20px;
+    display: flex; align-items: flex-start; gap: 16px; transition: var(--trans);
+  }
+  .task-card:hover { border-color: var(--border2); background: var(--card2); }
+  .task-check {
+    width: 20px; height: 20px; border-radius: 50%;
+    border: 2px solid var(--border2); flex-shrink: 0;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: var(--trans); margin-top: 2px;
+  }
+  .task-check:hover { border-color: var(--green); }
+  .task-check.checked { background: var(--green); border-color: var(--green); }
+  .task-check.checked::after { content: '✓'; color: #000; font-size: 0.7rem; font-weight: 800; }
+  .task-body { flex: 1; min-width: 0; }
+  .task-title-row { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+  .task-title { font-size: 0.9rem; font-weight: 500; flex: 1; min-width: 0; }
+  .task-title.done { text-decoration: line-through; color: var(--muted); }
+
+  .badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 20px; font-size: 0.7rem; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+  .badge-todo     { background: rgba(107,107,138,0.2); color: var(--muted); }
+  .badge-progress { background: rgba(108,99,255,0.15); color: var(--accent); }
+  .badge-done     { background: rgba(6,214,160,0.15);  color: var(--green); }
+  .badge-low      { background: rgba(6,214,160,0.1);   color: var(--green); }
+  .badge-medium   { background: rgba(255,209,102,0.1); color: var(--yellow); }
+  .badge-high     { background: rgba(255,101,132,0.1); color: var(--accent2); }
+
+  .task-meta { font-size: 0.75rem; color: var(--muted); margin-top: 6px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .task-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+  .tag { font-size: 0.68rem; padding: 2px 8px; border-radius: 20px; background: rgba(108,99,255,0.1); color: var(--accent); border: 1px solid rgba(108,99,255,0.2); }
+  .task-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(4px); z-index: 1000;
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+    animation: fadeIn 0.2s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; width: 100%; max-width: 480px;
+    box-shadow: 0 32px 80px rgba(0,0,0,0.8);
+    animation: slideUp 0.25s ease;
+  }
+  @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  .modal-header { padding: 24px 28px 0; display: flex; align-items: center; justify-content: space-between; }
+  .modal-title { font-family: 'Syne', sans-serif; font-size: 1.1rem; font-weight: 700; }
+  .modal-close {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: var(--card); border: 1px solid var(--border);
+    color: var(--muted); cursor: pointer; font-size: 1rem;
+    display: flex; align-items: center; justify-content: center; transition: var(--trans);
+  }
+  .modal-close:hover { color: var(--text); border-color: var(--border2); }
+  .modal-body { padding: 20px 28px 28px; }
+
+  /* Empty */
+  .empty { text-align: center; padding: 64px 20px; color: var(--muted); }
+  .empty-icon { font-size: 3rem; margin-bottom: 16px; opacity: 0.4; }
+  .empty h3 { font-family: 'Syne', sans-serif; font-size: 1rem; color: var(--text); margin-bottom: 6px; }
+  .empty p { font-size: 0.85rem; }
+
+  /* Pagination */
+  .pagination { display: flex; align-items: center; gap: 8px; margin-top: 20px; justify-content: center; }
+  .page-btn { padding: 7px 12px; border-radius: var(--rad-sm); font-size: 0.82rem; background: var(--card); border: 1px solid var(--border2); color: var(--muted); cursor: pointer; transition: var(--trans); }
+  .page-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .page-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .page-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  /* Admin */
+  .user-table { width: 100%; border-collapse: collapse; }
+  .user-table th { text-align: left; padding: 10px 16px; font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid var(--border); }
+  .user-table td { padding: 14px 16px; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
+  .user-table tr:last-child td { border-bottom: none; }
+  .user-table tr:hover td { background: var(--card2); }
+  .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  .status-dot.active { background: var(--green); }
+  .status-dot.inactive { background: var(--muted); }
+
+  /* Loader */
+  .loader { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.2); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .section-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--rad); overflow: hidden; }
+  .section-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .section-title { font-family: 'Syne', sans-serif; font-size: 0.9rem; font-weight: 700; }
+
+  @media (max-width: 768px) {
+    .auth-grid { grid-template-columns: 1fr; }
+    .auth-brand { display: none; }
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .sidebar { width: 200px; }
+    .content { padding: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="toast-container"></div>
+
+<!-- AUTH -->
+<div id="auth-screen">
+  <div class="auth-grid">
+    <div class="auth-brand">
+      <div>
+        <div class="brand-logo">Task<span>Flow</span></div>
+        <div class="brand-tagline">Secure · Scalable · Smart</div>
+      </div>
+      <ul class="brand-features">
+        <li><span class="dot"></span> JWT + Refresh Token Auth</li>
+        <li><span class="dot"></span> Role-Based Access Control</li>
+        <li><span class="dot"></span> Full Task CRUD + Filtering</li>
+        <li><span class="dot"></span> Rate Limited & Validated APIs</li>
+        <li><span class="dot"></span> Swagger / Postman Documented</li>
+        <li><span class="dot"></span> Docker Ready</li>
+      </ul>
+    </div>
+    <div class="auth-form-area">
+      <div class="auth-tabs">
+        <button class="auth-tab active" id="tab-login" onclick="switchTab('login')">Login</button>
+        <button class="auth-tab" id="tab-register" onclick="switchTab('register')">Register</button>
+      </div>
+      <!-- Login -->
+      <div id="form-login">
+        <div class="form-title">Welcome back</div>
+        <div class="form-subtitle">Sign in to your account</div>
+        <div class="field">
+          <label>Email</label>
+          <input type="email" id="login-email" placeholder="you@example.com" autocomplete="email" />
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input type="password" id="login-password" placeholder="••••••••" autocomplete="current-password" />
+        </div>
+        <button class="btn btn-primary" id="btn-login" onclick="doLogin()">Sign In</button>
+        <p style="text-align:center;font-size:0.75rem;color:var(--muted);margin-top:16px;">
+          Password needs: uppercase + lowercase + number (e.g. <span class="mono" style="color:var(--accent)">Password1</span>)
+        </p>
+      </div>
+      <!-- Register -->
+      <div id="form-register" class="hidden">
+        <div class="form-title">Create account</div>
+        <div class="form-subtitle">Get started in seconds</div>
+        <div class="field">
+          <label>Full Name</label>
+          <input type="text" id="reg-name" placeholder="Jane Doe" autocomplete="name" />
+        </div>
+        <div class="field">
+          <label>Email</label>
+          <input type="email" id="reg-email" placeholder="you@example.com" autocomplete="email" />
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input type="password" id="reg-password" placeholder="Min 8 chars, 1 upper, 1 lower, 1 number" autocomplete="new-password" />
+        </div>
+        <button class="btn btn-primary" id="btn-register" onclick="doRegister()">Create Account</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app-screen" class="hidden">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-logo">Task<span>Flow</span></div>
+    </div>
+    <div class="sidebar-user">
+      <div class="user-badge">
+        <div class="user-avatar" id="avatar-initials">?</div>
+        <div class="user-info">
+          <div class="user-name" id="sidebar-name">—</div>
+          <div class="user-role"><span class="role-badge" id="sidebar-role-badge">user</span></div>
+        </div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Menu</div>
+      <button class="nav-item active" id="nav-dashboard" onclick="showPage('dashboard')">
+        <span class="nav-icon">◈</span> Dashboard
+      </button>
+      <button class="nav-item" id="nav-tasks" onclick="showPage('tasks')">
+        <span class="nav-icon">✦</span> My Tasks
+      </button>
+      <div class="nav-section-label hidden" id="nav-admin-section">Admin</div>
+      <button class="nav-item hidden" id="nav-admin" onclick="showPage('admin')">
+        <span class="nav-icon">⬡</span> Users
+      </button>
+    </nav>
+    <div class="sidebar-footer">
+      <button class="btn btn-outline" style="width:100%" onclick="doLogout()">Sign Out</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <div class="page-title" id="page-title">Dashboard</div>
+        <div class="page-subtitle" id="page-subtitle">Overview of your workspace</div>
+      </div>
+      <div id="topbar-action"></div>
+    </div>
+    <div class="content">
+
+      <!-- Dashboard -->
+      <div id="page-dashboard">
+        <div class="stats-grid">
+          <div class="stat-card purple"><div class="stat-label">Total Tasks</div><div class="stat-value" id="stat-total">–</div></div>
+          <div class="stat-card yellow"><div class="stat-label">In Progress</div><div class="stat-value" id="stat-progress">–</div></div>
+          <div class="stat-card green"><div class="stat-label">Completed</div><div class="stat-value" id="stat-done">–</div></div>
+          <div class="stat-card pink"><div class="stat-label">High Priority</div><div class="stat-value" id="stat-high">–</div></div>
+        </div>
+        <div class="section-card">
+          <div class="section-header">
+            <div class="section-title">Recent Tasks</div>
+            <button class="btn btn-outline btn-sm" onclick="showPage('tasks')">View all →</button>
+          </div>
+          <div id="recent-tasks" style="padding:16px">
+            <div class="empty"><div class="empty-icon">✦</div><h3>No tasks yet</h3><p>Create your first task!</p></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tasks -->
+      <div id="page-tasks" class="hidden">
+        <div class="toolbar">
+          <div class="search-wrap">
+            <span class="search-icon">⌕</span>
+            <input type="text" id="task-search" placeholder="Search tasks..." oninput="debounceSearch()" />
+          </div>
+          <select class="filter-select" id="filter-status" onchange="loadTasks()">
+            <option value="">All Status</option>
+            <option value="todo">To Do</option>
+            <option value="in-progress">In Progress</option>
+            <option value="done">Done</option>
+          </select>
+          <select class="filter-select" id="filter-priority" onchange="loadTasks()">
+            <option value="">All Priority</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
+          <button class="btn btn-primary btn-sm" onclick="openTaskModal()">+ New Task</button>
+        </div>
+        <div class="task-list" id="task-list">
+          <div class="empty"><div class="loader"></div></div>
+        </div>
+        <div class="pagination" id="pagination"></div>
+      </div>
+
+      <!-- Admin -->
+      <div id="page-admin" class="hidden">
+        <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:24px">
+          <div class="stat-card purple"><div class="stat-label">Total Users</div><div class="stat-value" id="adm-total">–</div></div>
+          <div class="stat-card green"><div class="stat-label">Active Users</div><div class="stat-value" id="adm-active">–</div></div>
+          <div class="stat-card pink"><div class="stat-label">Admins</div><div class="stat-value" id="adm-admins">–</div></div>
+        </div>
+        <div class="section-card">
+          <div class="section-header"><div class="section-title">All Users</div></div>
+          <div style="overflow-x:auto">
+            <table class="user-table">
+              <thead>
+                <tr>
+                  <th>User</th><th>Email</th><th>Role</th><th>Status</th><th>Joined</th><th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="user-tbody">
+                <tr><td colspan="6" style="text-align:center;padding:32px;color:var(--muted)">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<!-- Task Modal -->
+<div id="task-modal" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-task-title">New Task</div>
+      <button class="modal-close" onclick="closeTaskModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="edit-task-id" />
+      <div class="field">
+        <label>Title *</label>
+        <input type="text" id="task-title" placeholder="What needs to be done?" />
+      </div>
+      <div class="field">
+        <label>Description</label>
+        <textarea id="task-desc" placeholder="Optional details..."></textarea>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="field">
+          <label>Status</label>
+          <select id="task-status">
+            <option value="todo">To Do</option>
+            <option value="in-progress">In Progress</option>
+            <option value="done">Done</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Priority</label>
+          <select id="task-priority">
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+            <option value="low">Low</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>Due Date</label>
+        <input type="date" id="task-due" />
+      </div>
+      <div class="field">
+        <label>Tags (comma-separated)</label>
+        <input type="text" id="task-tags" placeholder="design, backend, urgent" />
+      </div>
+      <div style="display:flex;gap:10px;margin-top:8px">
+        <button class="btn btn-outline" style="flex:1" onclick="closeTaskModal()">Cancel</button>
+        <button class="btn btn-primary" style="flex:2" id="btn-save-task" onclick="saveTask()">Save Task</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:5000/api/v1';
+
+let state = {
+  accessToken: localStorage.getItem('accessToken') || null,
+  refreshToken: localStorage.getItem('refreshToken') || null,
+  user: JSON.parse(localStorage.getItem('user') || 'null'),
+  currentPage: 1,
+  totalPages: 1,
+};
+
+const $ = id => document.getElementById(id);
+
+function toast(msg, type = 'info') {
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  const icons = { success: '✓', error: '✕', info: 'ℹ' };
+  t.innerHTML = `<span>${icons[type]}</span><span>${msg}</span>`;
+  $('toast-container').appendChild(t);
+  setTimeout(() => t.remove(), 4200);
+}
+
+function setLoading(btnId, loading) {
+  const btn = $(btnId);
+  if (!btn) return;
+  if (loading) { btn._text = btn.innerHTML; btn.innerHTML = '<span class="loader"></span>'; btn.disabled = true; }
+  else { btn.innerHTML = btn._text || 'Submit'; btn.disabled = false; }
+}
+
+async function apiFetch(endpoint, options = {}) {
+  const headers = { 'Content-Type': 'application/json', ...options.headers };
+  if (state.accessToken) headers['Authorization'] = `Bearer ${state.accessToken}`;
+  try {
+    let res = await fetch(`${API}${endpoint}`, { ...options, headers });
+    if (res.status === 401 && state.refreshToken && !endpoint.includes('/auth/')) {
+      const refreshed = await tryRefresh();
+      if (refreshed) {
+        headers['Authorization'] = `Bearer ${state.accessToken}`;
+        res = await fetch(`${API}${endpoint}`, { ...options, headers });
+      } else { doLogout(); return null; }
+    }
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || `Error ${res.status}`);
+    return data;
+  } catch (err) {
+    if (err.message === 'Failed to fetch') toast('Cannot connect to backend. Is the server running on port 5000?', 'error');
+    else toast(err.message, 'error');
+    throw err;
+  }
+}
+
+async function tryRefresh() {
+  try {
+    const data = await fetch(`${API}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken: state.refreshToken }),
+    }).then(r => r.json());
+    if (data.success) {
+      state.accessToken = data.data.accessToken;
+      state.refreshToken = data.data.refreshToken;
+      localStorage.setItem('accessToken', state.accessToken);
+      localStorage.setItem('refreshToken', state.refreshToken);
+      return true;
+    }
+    return false;
+  } catch { return false; }
+}
+
+function switchTab(tab) {
+  $('form-login').classList.toggle('hidden', tab !== 'login');
+  $('form-register').classList.toggle('hidden', tab !== 'register');
+  $('tab-login').classList.toggle('active', tab === 'login');
+  $('tab-register').classList.toggle('active', tab === 'register');
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  if (!$('auth-screen').classList.contains('hidden')) {
+    !$('form-login').classList.contains('hidden') ? doLogin() : doRegister();
+  }
+});
+
+async function doLogin() {
+  const email = $('login-email').value.trim();
+  const password = $('login-password').value;
+  if (!email || !password) { toast('Please fill in all fields', 'error'); return; }
+  setLoading('btn-login', true);
+  try {
+    const data = await apiFetch('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+    persistAuth(data.data);
+    toast('Welcome back!', 'success');
+    enterApp();
+  } catch {} finally { setLoading('btn-login', false); }
+}
+
+async function doRegister() {
+  const name = $('reg-name').value.trim();
+  const email = $('reg-email').value.trim();
+  const password = $('reg-password').value;
+  if (!name || !email || !password) { toast('Please fill in all fields', 'error'); return; }
+  setLoading('btn-register', true);
+  try {
+    const data = await apiFetch('/auth/register', { method: 'POST', body: JSON.stringify({ name, email, password }) });
+    persistAuth(data.data);
+    toast('Account created!', 'success');
+    enterApp();
+  } catch {} finally { setLoading('btn-register', false); }
+}
+
+async function doLogout() {
+  try { await apiFetch('/auth/logout', { method: 'POST' }); } catch {}
+  clearAuth();
+}
+
+function persistAuth({ user, accessToken, refreshToken }) {
+  state.user = user; state.accessToken = accessToken; state.refreshToken = refreshToken;
+  localStorage.setItem('accessToken', accessToken);
+  localStorage.setItem('refreshToken', refreshToken);
+  localStorage.setItem('user', JSON.stringify(user));
+}
+
+function clearAuth() {
+  state.user = null; state.accessToken = null; state.refreshToken = null;
+  localStorage.clear();
+  $('app-screen').classList.add('hidden');
+  $('auth-screen').classList.remove('hidden');
+}
+
+function enterApp() {
+  $('auth-screen').classList.add('hidden');
+  $('app-screen').classList.remove('hidden');
+  const u = state.user;
+  $('avatar-initials').textContent = u.name.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase();
+  $('sidebar-name').textContent = u.name;
+  const roleEl = $('sidebar-role-badge');
+  roleEl.textContent = u.role;
+  roleEl.className = `role-badge role-${u.role}`;
+  if (u.role === 'admin') {
+    $('nav-admin').classList.remove('hidden');
+    $('nav-admin-section').classList.remove('hidden');
+  }
+  showPage('dashboard');
+}
+
+function showPage(page) {
+  ['dashboard','tasks','admin'].forEach(p => {
+    $(`page-${p}`) && $(`page-${p}`).classList.add('hidden');
+    $(`nav-${p}`) && $(`nav-${p}`).classList.remove('active');
+  });
+  $(`page-${page}`).classList.remove('hidden');
+  $(`nav-${page}`) && $(`nav-${page}`).classList.add('active');
+  const titles = {
+    dashboard: ['Dashboard', 'Overview of your workspace'],
+    tasks: ['My Tasks', 'Create, filter and manage tasks'],
+    admin: ['User Management', 'Manage users and permissions'],
+  };
+  $('page-title').textContent = titles[page][0];
+  $('page-subtitle').textContent = titles[page][1];
+  $('topbar-action').innerHTML = page === 'tasks'
+    ? `<button class="btn btn-primary btn-sm" onclick="openTaskModal()">+ New Task</button>` : '';
+  if (page === 'dashboard') loadDashboard();
+  if (page === 'tasks') { state.currentPage = 1; loadTasks(); }
+  if (page === 'admin') loadAdmin();
+}
+
+async function loadDashboard() {
+  try {
+    const [statsRes, tasksRes] = await Promise.all([
+      apiFetch('/tasks/stats'),
+      apiFetch('/tasks?limit=5&sortBy=createdAt&order=desc'),
+    ]);
+    if (statsRes) {
+      const s = statsRes.data;
+      $('stat-total').textContent = s.total ?? 0;
+      $('stat-progress').textContent = s.inProgress ?? 0;
+      $('stat-done').textContent = s.done ?? 0;
+      $('stat-high').textContent = s.highPriority ?? 0;
+    }
+    if (tasksRes) renderRecentTasks(tasksRes.data);
+  } catch {}
+}
+
+function renderRecentTasks(tasks) {
+  const el = $('recent-tasks');
+  if (!tasks || !tasks.length) {
+    el.innerHTML = `<div class="empty"><div class="empty-icon">✦</div><h3>No tasks yet</h3><p>Head to My Tasks to create one</p></div>`;
+    return;
+  }
+  el.innerHTML = tasks.map(t => `
+    <div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)">
+      <div style="flex:1;font-size:0.85rem;${t.status==='done'?'text-decoration:line-through;color:var(--muted)':''}">${esc(t.title)}</div>
+      ${statusBadge(t.status)} ${priorityBadge(t.priority)}
+    </div>`).join('');
+}
+
+let searchTimer;
+function debounceSearch() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { state.currentPage = 1; loadTasks(); }, 400);
+}
+
+async function loadTasks() {
+  const search = $('task-search').value.trim();
+  const status = $('filter-status').value;
+  const priority = $('filter-priority').value;
+  const params = new URLSearchParams({
+    page: state.currentPage, limit: 8, sortBy: 'createdAt', order: 'desc',
+    ...(search && { search }), ...(status && { status }), ...(priority && { priority }),
+  });
+  $('task-list').innerHTML = `<div class="empty"><div class="loader"></div></div>`;
+  try {
+    const res = await apiFetch(`/tasks?${params}`);
+    if (!res) return;
+    state.totalPages = res.meta.totalPages || 1;
+    renderTasks(res.data);
+    renderPagination(res.meta);
+  } catch { $('task-list').innerHTML = `<div class="empty"><h3>Could not load tasks</h3></div>`; }
+}
+
+function renderTasks(tasks) {
+  if (!tasks.length) {
+    $('task-list').innerHTML = `<div class="empty"><div class="empty-icon">✦</div><h3>No tasks found</h3><p>Try adjusting filters or create a new task</p></div>`;
+    return;
+  }
+  $('task-list').innerHTML = tasks.map(t => `
+    <div class="task-card">
+      <div class="task-check ${t.status==='done'?'checked':''}" onclick="quickToggle('${t._id}','${t.status}')"></div>
+      <div class="task-body">
+        <div class="task-title-row">
+          <div class="task-title ${t.status==='done'?'done':''}">${esc(t.title)}</div>
+          ${statusBadge(t.status)} ${priorityBadge(t.priority)}
+        </div>
+        ${t.description ? `<div class="task-meta">${esc(t.description.slice(0,90))}${t.description.length>90?'…':''}</div>` : ''}
+        <div class="task-meta">
+          ${t.dueDate ? `<span>📅 ${new Date(t.dueDate).toLocaleDateString()}</span>` : ''}
+          <span>Created ${timeAgo(t.createdAt)}</span>
+          ${t.owner?.name && state.user?.role==='admin' ? `<span>👤 ${esc(t.owner.name)}</span>` : ''}
+        </div>
+        ${t.tags?.length ? `<div class="task-tags">${t.tags.map(g=>`<span class="tag">${esc(g)}</span>`).join('')}</div>` : ''}
+      </div>
+      <div class="task-actions">
+        <button class="btn btn-outline btn-sm" onclick="openTaskModal('${t._id}')">Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteTask('${t._id}')">Del</button>
+      </div>
+    </div>`).join('');
+}
+
+function renderPagination({ page, totalPages }) {
+  if (totalPages <= 1) { $('pagination').innerHTML = ''; return; }
+  let html = `<button class="page-btn" onclick="changePage(${page-1})" ${page<=1?'disabled':''}>‹</button>`;
+  for (let i = 1; i <= totalPages; i++) {
+    if (i===1||i===totalPages||Math.abs(i-page)<=1)
+      html += `<button class="page-btn ${i===page?'active':''}" onclick="changePage(${i})">${i}</button>`;
+    else if (Math.abs(i-page)===2)
+      html += `<span style="color:var(--muted);padding:4px">…</span>`;
+  }
+  html += `<button class="page-btn" onclick="changePage(${page+1})" ${page>=totalPages?'disabled':''}>›</button>`;
+  $('pagination').innerHTML = html;
+}
+
+function changePage(p) {
+  if (p < 1 || p > state.totalPages) return;
+  state.currentPage = p; loadTasks();
+}
+
+async function quickToggle(id, currentStatus) {
+  const newStatus = currentStatus === 'done' ? 'todo' : 'done';
+  try {
+    await apiFetch(`/tasks/${id}`, { method: 'PUT', body: JSON.stringify({ status: newStatus }) });
+    loadTasks(); loadDashboard();
+  } catch {}
+}
+
+async function deleteTask(id) {
+  if (!confirm('Delete this task?')) return;
+  try {
+    await apiFetch(`/tasks/${id}`, { method: 'DELETE' });
+    toast('Task deleted', 'success'); loadTasks();
+  } catch {}
+}
+
+let editingTaskId = null;
+
+async function openTaskModal(taskId = null) {
+  editingTaskId = taskId;
+  $('modal-task-title').textContent = taskId ? 'Edit Task' : 'New Task';
+  $('btn-save-task').textContent = taskId ? 'Update Task' : 'Save Task';
+  ['task-title','task-desc','task-tags','task-due'].forEach(id => $(id).value = '');
+  $('task-status').value = 'todo';
+  $('task-priority').value = 'medium';
+  if (taskId) {
+    try {
+      const res = await apiFetch(`/tasks/${taskId}`);
+      const t = res.data;
+      $('task-title').value = t.title;
+      $('task-desc').value = t.description || '';
+      $('task-status').value = t.status;
+      $('task-priority').value = t.priority;
+      $('task-due').value = t.dueDate ? t.dueDate.split('T')[0] : '';
+      $('task-tags').value = (t.tags || []).join(', ');
+    } catch {}
+  }
+  $('task-modal').classList.remove('hidden');
+}
+
+function closeTaskModal() { $('task-modal').classList.add('hidden'); editingTaskId = null; }
+
+async function saveTask() {
+  const title = $('task-title').value.trim();
+  if (!title) { toast('Title is required', 'error'); return; }
+  const tags = $('task-tags').value.split(',').map(t => t.trim()).filter(Boolean);
+  const body = {
+    title, description: $('task-desc').value.trim(),
+    status: $('task-status').value, priority: $('task-priority').value,
+    ...(tags.length && { tags }),
+    ...($('task-due').value && { dueDate: $('task-due').value }),
+  };
+  setLoading('btn-save-task', true);
+  try {
+    if (editingTaskId) {
+      await apiFetch(`/tasks/${editingTaskId}`, { method: 'PUT', body: JSON.stringify(body) });
+      toast('Task updated!', 'success');
+    } else {
+      await apiFetch('/tasks', { method: 'POST', body: JSON.stringify(body) });
+      toast('Task created!', 'success');
+    }
+    closeTaskModal(); loadTasks();
+  } catch {} finally { setLoading('btn-save-task', false); }
+}
+
+$('task-modal').addEventListener('click', e => { if (e.target === $('task-modal')) closeTaskModal(); });
+
+async function loadAdmin() {
+  try {
+    const [dashRes, usersRes] = await Promise.all([
+      apiFetch('/admin/dashboard'),
+      apiFetch('/admin/users?limit=50'),
+    ]);
+    if (dashRes) {
+      const u = dashRes.data.users;
+      $('adm-total').textContent = u.total ?? 0;
+      $('adm-active').textContent = u.active ?? 0;
+      $('adm-admins').textContent = u.admins ?? 0;
+    }
+    if (usersRes) renderUsers(usersRes.data);
+  } catch {}
+}
+
+function renderUsers(users) {
+  if (!users?.length) {
+    $('user-tbody').innerHTML = `<tr><td colspan="6" style="text-align:center;padding:32px;color:var(--muted)">No users found</td></tr>`;
+    return;
+  }
+  $('user-tbody').innerHTML = users.map(u => `
+    <tr>
+      <td>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="user-avatar" style="width:30px;height:30px;font-size:0.7rem">
+            ${u.name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase()}
+          </div>
+          <span>${esc(u.name)}</span>
+        </div>
+      </td>
+      <td><span class="mono" style="font-size:0.8rem;color:var(--muted)">${esc(u.email)}</span></td>
+      <td><span class="role-badge role-${u.role}">${u.role}</span></td>
+      <td><span class="status-dot ${u.isActive?'active':'inactive'}"></span>${u.isActive?'Active':'Inactive'}</td>
+      <td style="color:var(--muted);font-size:0.8rem">${new Date(u.createdAt).toLocaleDateString()}</td>
+      <td>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          ${u._id !== state.user?._id ? `
+            <button class="btn btn-outline btn-sm" onclick="toggleRole('${u._id}','${u.role}')">
+              ${u.role==='admin'?'→ User':'→ Admin'}
+            </button>
+            <button class="btn ${u.isActive?'btn-danger':'btn-success'} btn-sm" onclick="toggleStatus('${u._id}')">
+              ${u.isActive?'Deactivate':'Activate'}
+            </button>
+          ` : '<span style="color:var(--muted);font-size:0.8rem">(you)</span>'}
+        </div>
+      </td>
+    </tr>`).join('');
+}
+
+async function toggleRole(id, currentRole) {
+  const newRole = currentRole === 'admin' ? 'user' : 'admin';
+  if (!confirm(`Change role to ${newRole}?`)) return;
+  try {
+    await apiFetch(`/admin/users/${id}/role`, { method: 'PATCH', body: JSON.stringify({ role: newRole }) });
+    toast(`Role updated to ${newRole}`, 'success'); loadAdmin();
+  } catch {}
+}
+
+async function toggleStatus(id) {
+  try {
+    await apiFetch(`/admin/users/${id}/status`, { method: 'PATCH' });
+    toast('User status updated', 'success'); loadAdmin();
+  } catch {}
+}
+
+function statusBadge(s) {
+  const map = { 'todo': ['badge-todo','To Do'], 'in-progress': ['badge-progress','In Progress'], 'done': ['badge-done','Done'] };
+  const [cls, label] = map[s] || ['badge-todo','To Do'];
+  return `<span class="badge ${cls}">${label}</span>`;
+}
+function priorityBadge(p) {
+  const label = (p||'medium'); return `<span class="badge badge-${label}">${label.charAt(0).toUpperCase()+label.slice(1)}</span>`;
+}
+function esc(str) {
+  return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function timeAgo(dateStr) {
+  const mins = Math.floor((Date.now() - new Date(dateStr)) / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  if (mins < 1440) return `${Math.floor(mins/60)}h ago`;
+  return `${Math.floor(mins/1440)}d ago`;
+}
+
+(function init() {
+  if (state.accessToken && state.user) enterApp();
+})();
+</script>
+</body>
+</html>
